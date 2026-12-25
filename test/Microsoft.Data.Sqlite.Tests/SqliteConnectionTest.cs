@@ -591,6 +591,31 @@ public class SqliteConnectionTest
     }
 
     [Fact]
+    public void CreateBatch_returns_batch_associated_with_connection_and_transaction()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        using var batch = connection.CreateBatch();
+
+        Assert.Same(connection, batch.Connection);
+        Assert.Same(transaction, batch.Transaction);
+    }
+
+    [Fact]
+    public void DbConnection_CreateBatch_works()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        DbConnection dbConnection = connection;
+
+        using var batch = dbConnection.CreateBatch();
+
+        Assert.IsType<SqliteBatch>(batch);
+        Assert.Same(connection, batch.Connection);
+    }
+
+    [Fact]
     public void CreateCollation_works()
     {
         using var connection = new SqliteConnection("Data Source=:memory:");

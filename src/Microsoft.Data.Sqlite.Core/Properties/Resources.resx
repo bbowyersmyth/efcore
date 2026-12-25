@@ -150,6 +150,9 @@
   <data name="EncryptionNotSupported" xml:space="preserve">
     <value>You specified a password in the connection string, but the native SQLite library '{libraryName}' doesn't support encryption.</value>
   </data>
+  <data name="InvalidBatchCommandType" xml:space="preserve">
+    <value>The value "{batchCommand}" is not of type "{typeName}" and cannot be used in this batch command collection.</value>
+  </data>
   <data name="InvalidCommandType" xml:space="preserve">
     <value>The CommandType '{commandType}' is not supported.</value>
   </data>
@@ -182,6 +185,9 @@
   </data>
   <data name="ParameterNotFound" xml:space="preserve">
     <value>A SqliteParameter with ParameterName '{parameterName}' is not contained by this SqliteParameterCollection.</value>
+  </data>
+  <data name="RecordsAffectedOverflow" xml:space="preserve">
+    <value>The number of records affected exceeds int.MaxValue. Use {propertyName}.</value>
   </data>
   <data name="RequiresSet" xml:space="preserve">
     <value>{propertyName} must be set.</value>

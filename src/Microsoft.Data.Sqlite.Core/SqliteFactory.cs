@@ -46,4 +46,18 @@ public class SqliteFactory : DbProviderFactory
     /// <returns>The new parameter.</returns>
     public override DbParameter CreateParameter()
         => new SqliteParameter();
+
+    /// <summary>
+    ///     Creates a new batch.
+    /// </summary>
+    /// <returns>The new batch.</returns>
+    public override DbBatch CreateBatch()
+        => new SqliteBatch();
+
+    /// <summary>
+    ///     Creates a new batch command.
+    /// </summary>
+    /// <returns>The new batch command.</returns>
+    public override DbBatchCommand CreateBatchCommand()
+        => new SqliteBatchCommand();
 }

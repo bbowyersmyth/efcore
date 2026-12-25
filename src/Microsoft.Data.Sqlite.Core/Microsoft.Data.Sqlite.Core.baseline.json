@@ -2,6 +2,90 @@
   "Name": "Microsoft.Data.Sqlite",
   "Types": [
     {
+      "Type": "sealed class Microsoft.Data.Sqlite.SqliteBatch : System.Data.Common.DbBatch",
+      "Methods": [
+        {
+          "Member": "SqliteBatch();"
+        },
+        {
+          "Member": "SqliteBatch(Microsoft.Data.Sqlite.SqliteConnection? connection, Microsoft.Data.Sqlite.SqliteTransaction? transaction = null);"
+        },
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteBatchCommand CreateBatchCommand();"
+        },
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteDataReader ExecuteReader(System.Data.CommandBehavior behavior = System.Data.CommandBehavior.Default);"
+        },
+        {
+          "Member": "System.Threading.Tasks.Task<Microsoft.Data.Sqlite.SqliteDataReader> ExecuteReaderAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));"
+        },
+        {
+          "Member": "System.Threading.Tasks.Task<Microsoft.Data.Sqlite.SqliteDataReader> ExecuteReaderAsync(System.Data.CommandBehavior behavior, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteBatchCommandCollection BatchCommands { get; }"
+        },
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteConnection? Connection { get; set; }"
+        },
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteTransaction? Transaction { get; set; }"
+        }
+      ]
+    },
+    {
+      "Type": "sealed class Microsoft.Data.Sqlite.SqliteBatchCommand : System.Data.Common.DbBatchCommand",
+      "Methods": [
+        {
+          "Member": "SqliteBatchCommand();"
+        },
+        {
+          "Member": "virtual Microsoft.Data.Sqlite.SqliteParameter CreateParameter();"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteParameterCollection Parameters { get; }"
+        },
+        {
+          "Member": "ulong Rows { get; }"
+        }
+      ]
+    },
+    {
+      "Type": "sealed class Microsoft.Data.Sqlite.SqliteBatchCommandCollection : System.Data.Common.DbBatchCommandCollection, System.Collections.Generic.IList<Microsoft.Data.Sqlite.SqliteBatchCommand>, System.Collections.Generic.ICollection<Microsoft.Data.Sqlite.SqliteBatchCommand>, System.Collections.Generic.IEnumerable<Microsoft.Data.Sqlite.SqliteBatchCommand>, System.Collections.IEnumerable",
+      "Methods": [
+        {
+          "Member": "SqliteBatchCommandCollection();"
+        },
+        {
+          "Member": "void Add(Microsoft.Data.Sqlite.SqliteBatchCommand item);"
+        },
+        {
+          "Member": "bool Contains(Microsoft.Data.Sqlite.SqliteBatchCommand item);"
+        },
+        {
+          "Member": "void CopyTo(Microsoft.Data.Sqlite.SqliteBatchCommand[] array, int arrayIndex);"
+        },
+        {
+          "Member": "int IndexOf(Microsoft.Data.Sqlite.SqliteBatchCommand item);"
+        },
+        {
+          "Member": "void Insert(int index, Microsoft.Data.Sqlite.SqliteBatchCommand item);"
+        },
+        {
+          "Member": "bool Remove(Microsoft.Data.Sqlite.SqliteBatchCommand item);"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "Microsoft.Data.Sqlite.SqliteBatchCommand this[int index] { get; set; }"
+        }
+      ]
+    },
+    {
       "Type": "class Microsoft.Data.Sqlite.SqliteBlob : System.IO.Stream",
       "Methods": [
         {
@@ -268,6 +352,9 @@
         },
         {
           "Member": "virtual void CreateAggregate<TAccumulate, TResult>(string name, TAccumulate seed, System.Func<TAccumulate, object?[], TAccumulate>? func, System.Func<TAccumulate, TResult>? resultSelector, bool isDeterministic = false);"
+        },
+        {
+          "Member": "virtual Microsoft.Data.Sqlite.SqliteBatch CreateBatch();"
         },
         {
           "Member": "virtual void CreateCollation(string name, System.Comparison<string>? comparison);"

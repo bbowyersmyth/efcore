@@ -22,4 +22,12 @@ public class SqliteFactoryTest
     [Fact]
     public void CreateParameter_works()
         => Assert.IsType<SqliteParameter>(SqliteFactory.Instance.CreateParameter());
+
+    [Fact]
+    public void CreateBatch_works()
+        => Assert.IsType<SqliteBatch>(SqliteFactory.Instance.CreateBatch());
+
+    [Fact]
+    public void CreateBatchCommand_works()
+        => Assert.IsType<SqliteBatchCommand>(SqliteFactory.Instance.CreateBatchCommand());
 }

@@ -357,9 +357,7 @@ public class SqliteCommand : DbCommand
             throw new InvalidOperationException(Resources.TransactionCompleted);
         }
 
-        var closeConnection = behavior.HasFlag(CommandBehavior.CloseConnection);
-
-        var dataReader = new SqliteDataReader(this, GetStatements(), closeConnection);
+        var dataReader = new SqliteDataReader(this, GetStatements(), behavior);
         dataReader.NextResult();
 
         return DataReader = dataReader;
@@ -371,29 +369,67 @@ public class SqliteCommand : DbCommand
                      ? PrepareAndEnumerateStatements()
                      : _preparedStatements)
         {
-            var boundParams = _parameters?.Bind(stmt, Connection!.Handle!) ?? 0;
+            BindParameters(stmt, expectedParams, _parameters);
+            yield return stmt;
+        }
+    }
 
-            if (expectedParams != boundParams)
+    internal IEnumerable<sqlite3_stmt> GetStatements(SqliteBatchCommand batchCommand)
+    {
+        if (_prepared)
+        {
+            if (_commandText != batchCommand.CommandText)
             {
-                var unboundParams = new List<string>();
-                for (var i = 1; i <= expectedParams; i++)
+                DisposePreparedStatements(disposing: false);
+            }
+            else
+            {
+                foreach (var (stmt, expectedParams) in _preparedStatements)
                 {
-                    var name = sqlite3_bind_parameter_name(stmt, i).utf8_to_string();
+                    BindParameters(stmt, expectedParams, batchCommand.Parameters);
+                    yield return stmt;
+                }
 
-                    if (_parameters == null
-                        || !_parameters.Cast<SqliteParameter>().Any(p => p.Matches(name)))
+                yield break;
+            }
+        }
+
+        foreach (var (stmt, expectedParams) in PrepareAndEnumerateStatements(batchCommand.CommandText, retainStatements: false))
+        {
+            try
+            {
+                BindParameters(stmt, expectedParams, batchCommand.Parameters);
+                yield return stmt;
+            }
+            finally
+            {
+                stmt.Dispose();
+            }
+        }
+    }
+
+    private void BindParameters(sqlite3_stmt stmt, int expectedParams, SqliteParameterCollection? parameters)
+    {
+        var boundParams = parameters?.Bind(stmt, Connection!.Handle!) ?? 0;
+
+        if (expectedParams != boundParams)
+        {
+            var unboundParams = new List<string>();
+            for (var i = 1; i <= expectedParams; i++)
+            {
+                var name = sqlite3_bind_parameter_name(stmt, i).utf8_to_string();
+
+                    if (parameters == null
+                        || !parameters.Cast<SqliteParameter>().Any(p => p.Matches(name)))
                     {
                         unboundParams.Add(name ?? "?");
                     }
                 }
 
-                if (sqlite3_libversion_number() < 3028000 || sqlite3_stmt_isexplain(stmt) == 0)
-                {
-                    throw new InvalidOperationException(Resources.MissingParameters(string.Join(", ", unboundParams)));
-                }
+            if (sqlite3_libversion_number() < 3028000 || sqlite3_stmt_isexplain(stmt) == 0)
+            {
+                throw new InvalidOperationException(Resources.MissingParameters(string.Join(", ", unboundParams)));
             }
-
-            yield return stmt;
         }
     }
 
@@ -594,12 +630,20 @@ public class SqliteCommand : DbCommand
     }
 
     private IEnumerable<(sqlite3_stmt Statement, int ParamCount)> PrepareAndEnumerateStatements()
-    {
-        DisposePreparedStatements(disposing: false);
+        => PrepareAndEnumerateStatements(_commandText, retainStatements: true);
 
-        var byteCount = Encoding.UTF8.GetByteCount(_commandText);
+    private IEnumerable<(sqlite3_stmt Statement, int ParamCount)> PrepareAndEnumerateStatements(
+        string commandText,
+        bool retainStatements)
+    {
+        if (retainStatements)
+        {
+            DisposePreparedStatements(disposing: false);
+        }
+
+        var byteCount = Encoding.UTF8.GetByteCount(commandText);
         var sql = new byte[byteCount + 1];
-        Encoding.UTF8.GetBytes(_commandText, 0, _commandText.Length, sql, 0);
+        Encoding.UTF8.GetBytes(commandText, 0, commandText.Length, sql, 0);
 
         var totalElapsedTime = TimeSpan.Zero;
         int rc;
@@ -641,13 +685,16 @@ public class SqliteCommand : DbCommand
             var paramsCount = sqlite3_bind_parameter_count(stmt);
             var statementWithParams = (stmt, paramsCount);
 
-            _preparedStatements.Add(statementWithParams);
+            if (retainStatements)
+            {
+                _preparedStatements.Add(statementWithParams);
+            }
 
             yield return statementWithParams;
         }
         while (start < byteCount);
 
-        _prepared = true;
+        _prepared = retainStatements;
     }
 
     private void DisposePreparedStatements(bool disposing = true)

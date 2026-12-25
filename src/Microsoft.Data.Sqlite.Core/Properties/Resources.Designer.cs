@@ -100,6 +100,14 @@ namespace Microsoft.Data.Sqlite.Properties
                 libraryName);
 
         /// <summary>
+        ///     The value "{batchCommand}" is not of type "{typeName}" and cannot be used in this batch command collection.
+        /// </summary>
+        public static string InvalidBatchCommandType(object? batchCommand, object? typeName)
+            => string.Format(
+                GetString("InvalidBatchCommandType", nameof(batchCommand), nameof(typeName)),
+                batchCommand, typeName);
+
+        /// <summary>
         ///     The CommandType '{commandType}' is not supported.
         /// </summary>
         public static string InvalidCommandType(object? commandType)
@@ -178,6 +186,14 @@ namespace Microsoft.Data.Sqlite.Properties
             => string.Format(
                 GetString("ParameterNotFound", nameof(parameterName)),
                 parameterName);
+
+        /// <summary>
+        ///     The number of records affected exceeds int.MaxValue. Use {propertyName}.
+        /// </summary>
+        public static string RecordsAffectedOverflow(object? propertyName)
+            => string.Format(
+                GetString("RecordsAffectedOverflow", nameof(propertyName)),
+                propertyName);
 
         /// <summary>
         ///     {propertyName} must be set.
