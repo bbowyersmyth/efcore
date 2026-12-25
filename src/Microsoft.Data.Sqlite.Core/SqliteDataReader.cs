@@ -26,21 +26,62 @@ namespace Microsoft.Data.Sqlite;
 public class SqliteDataReader : DbDataReader
 {
     private readonly SqliteCommand _command;
-    private readonly bool _closeConnection;
+    private SqliteBatchCommand? _batchCommand;
+    private readonly CommandBehavior _behavior;
     private TimeSpan _totalElapsedTime;
-    private IEnumerator<sqlite3_stmt>? _stmtEnumerator;
+    private IEnumerator<(SqliteBatchCommand? BatchCommand, sqlite3_stmt Statement)>? _stmtEnumerator;
     private SqliteDataRecord? _record;
     private bool _closed;
+    private bool _singleRowRead;
+    private bool _resultReturned;
+    private bool _singleResultComplete;
     private int _recordsAffected = -1;
 
     internal SqliteDataReader(
         SqliteCommand command,
         IEnumerable<sqlite3_stmt> stmts,
-        bool closeConnection)
+        CommandBehavior behavior)
     {
         _command = command;
-        _stmtEnumerator = stmts.GetEnumerator();
-        _closeConnection = closeConnection;
+        _stmtEnumerator = EnumerateStatements(stmts).GetEnumerator();
+        _behavior = behavior;
+    }
+
+    internal SqliteDataReader(
+        SqliteCommand command,
+        SqliteBatchCommandCollection commands,
+        CommandBehavior behavior)
+    {
+        _command = command;
+        var batchCommands = new SqliteBatchCommand[commands.Count];
+        commands.CopyTo(batchCommands, 0);
+        _behavior = behavior;
+        _stmtEnumerator = EnumerateBatchStatements(command, batchCommands).GetEnumerator();
+
+        command.DataReader = this;
+    }
+
+    private static IEnumerable<(SqliteBatchCommand? BatchCommand, sqlite3_stmt Statement)> EnumerateStatements(
+        IEnumerable<sqlite3_stmt> statements)
+    {
+        foreach (var statement in statements)
+        {
+            yield return (null, statement);
+        }
+    }
+
+    private static IEnumerable<(SqliteBatchCommand? BatchCommand, sqlite3_stmt Statement)> EnumerateBatchStatements(
+        SqliteCommand command,
+        SqliteBatchCommand[] commands)
+    {
+        for (var index = 0; index < commands.Length; index++)
+        {
+            var batchCommand = commands[index];
+            foreach (var statement in command.GetStatements(batchCommand))
+            {
+                yield return (batchCommand, statement);
+            }
+        }
     }
 
     /// <summary>
@@ -122,9 +163,21 @@ public class SqliteDataReader : DbDataReader
     /// </summary>
     /// <returns><see langword="true" /> if there are more rows; otherwise, <see langword="false" />.</returns>
     public override bool Read()
-        => _closed
-            ? throw new InvalidOperationException(Resources.DataReaderClosed(nameof(Read)))
-            : (_record?.Read() ?? false);
+    {
+        if (_closed)
+        {
+            throw new InvalidOperationException(Resources.DataReaderClosed(nameof(Read)));
+        }
+
+        if (_behavior.HasFlag(CommandBehavior.SingleRow) && _singleRowRead)
+        {
+            return false;
+        }
+
+        var hasRow = _record?.Read() ?? false;
+        _singleRowRead |= hasRow;
+        return hasRow;
+    }
 
     /// <summary>
     ///     Advances to the next row in the result set.
@@ -172,6 +225,20 @@ public class SqliteDataReader : DbDataReader
         _record?.DisposeWithBusyHandling(_command.CommandTimeout, _totalElapsedTime);
         _record = null;
 
+        if ((_behavior & (CommandBehavior.SingleResult | CommandBehavior.SingleRow)) != 0
+            && _resultReturned)
+        {
+            _stmtEnumerator?.Dispose();
+            _stmtEnumerator = null;
+            _singleResultComplete = true;
+            return false;
+        }
+
+        if (_singleResultComplete)
+        {
+            return false;
+        }
+
         sqlite3_stmt stmt;
         int rc;
 
@@ -179,7 +246,7 @@ public class SqliteDataReader : DbDataReader
         {
             try
             {
-                stmt = _stmtEnumerator.Current;
+                (_batchCommand, stmt) = _stmtEnumerator.Current;
 
                 // An interrupt requested while no statement is running is a no-op, so check between statements too
                 _command.CancellationToken.ThrowIfCancellationRequested();
@@ -212,6 +279,7 @@ public class SqliteDataReader : DbDataReader
                 if (sqlite3_column_count(stmt) != 0)
                 {
                     _record = new SqliteDataRecord(stmt, rc != SQLITE_DONE, _command.Connection, AddChanges, totalChangesBefore);
+                    _resultReturned = true;
 
                     return true;
                 }
@@ -242,7 +310,7 @@ public class SqliteDataReader : DbDataReader
             }
             catch
             {
-                sqlite3_reset(_stmtEnumerator.Current);
+                sqlite3_reset(_stmtEnumerator.Current.Statement);
                 _stmtEnumerator.Dispose();
                 _stmtEnumerator = null;
                 Dispose();
@@ -264,6 +332,8 @@ public class SqliteDataReader : DbDataReader
         {
             _recordsAffected += changes;
         }
+
+        _batchCommand?.AddRowsAffected((ulong)Math.Max(changes, 0), reportsAffectedRows: true);
     }
 
     /// <summary>
@@ -311,7 +381,7 @@ public class SqliteDataReader : DbDataReader
         var connection = _command.Connection;
         _command.OnReaderClosed();
 
-        if (_closeConnection)
+        if (_behavior.HasFlag(CommandBehavior.CloseConnection))
         {
             connection!.Close();
         }

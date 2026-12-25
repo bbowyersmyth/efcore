@@ -496,6 +496,23 @@ public partial class SqliteConnection : DbConnection
     protected override DbCommand CreateDbCommand()
         => CreateCommand();
 
+    /// <inheritdoc />
+    public override bool CanCreateBatch => true;
+
+    /// <summary>
+    ///     Creates a new batch associated with the connection.
+    /// </summary>
+    /// <returns>The new batch.</returns>
+    public new virtual SqliteBatch CreateBatch()
+        => new(this, Transaction);
+
+    /// <summary>
+    ///     Creates a new batch associated with the connection.
+    /// </summary>
+    /// <returns>The new batch.</returns>
+    protected override DbBatch CreateDbBatch()
+        => CreateBatch();
+
     internal void AddCommand(SqliteCommand command)
         => _commands.Add(new WeakReference<SqliteCommand>(command));
 

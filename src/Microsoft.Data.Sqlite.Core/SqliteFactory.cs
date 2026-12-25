@@ -19,6 +19,9 @@ public class SqliteFactory : DbProviderFactory
     /// </summary>
     public static readonly SqliteFactory Instance = new();
 
+    /// <inheritdoc />
+    public override bool CanCreateBatch => true;
+
     /// <summary>
     ///     Creates a new command.
     /// </summary>
@@ -46,4 +49,18 @@ public class SqliteFactory : DbProviderFactory
     /// <returns>The new parameter.</returns>
     public override DbParameter CreateParameter()
         => new SqliteParameter();
+
+    /// <summary>
+    ///     Creates a new batch.
+    /// </summary>
+    /// <returns>The new batch.</returns>
+    public override DbBatch CreateBatch()
+        => new SqliteBatch();
+
+    /// <summary>
+    ///     Creates a new batch command.
+    /// </summary>
+    /// <returns>The new batch command.</returns>
+    public override DbBatchCommand CreateBatchCommand()
+        => new SqliteBatchCommand();
 }
