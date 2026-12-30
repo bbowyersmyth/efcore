@@ -25,18 +25,12 @@ internal class SqliteDataRecord(
     int totalChangesBefore)
     : SqliteValueReader, IDisposable
 {
-    internal class RowIdInfo(int ordinal, string tableName)
-    {
-        public int Ordinal { get; set; } = ordinal;
-        public string TableName { get; set; } = tableName;
-    }
-
     private byte[][]? _blobCache;
     private int?[]? _typeCache;
     private Dictionary<string, int>? _columnNameOrdinalCache;
     private string[]? _columnNameCache;
     private bool _stepped;
-    private readonly Dictionary<string, RowIdInfo> RowIds = [];
+    private Dictionary<string, int>? _rowIds;
 
     private bool _alreadyThrown;
     private bool _alreadyAddedChanges;
@@ -318,7 +312,9 @@ internal class SqliteDataRecord(
         }
 
         var rowidkey = $"{blobDatabaseName}_{blobTableName}";
-        if (!RowIds.TryGetValue(rowidkey, out var rowIdForOrdinal))
+        int rowIdForOrdinal = -1;
+
+        if (_rowIds is null || !_rowIds.TryGetValue(rowidkey, out rowIdForOrdinal))
         {
             var pkColumns = -1L;
             for (var i = 0; i < FieldCount; i++)
@@ -343,8 +339,9 @@ internal class SqliteDataRecord(
                 var columnName = sqlite3_column_origin_name(Handle, i).utf8_to_string();
                 if (columnName == "rowid")
                 {
-                    rowIdForOrdinal = new RowIdInfo(i, tableName);
-                    RowIds.Add(rowidkey, rowIdForOrdinal);
+                    rowIdForOrdinal = i;
+                    _rowIds ??= [];
+                    _rowIds.Add(rowidkey, rowIdForOrdinal);
                     break;
                 }
 
@@ -379,8 +376,9 @@ internal class SqliteDataRecord(
 
                     if (pkColumns == 1L)
                     {
-                        rowIdForOrdinal = new RowIdInfo(i, tableName);
-                        RowIds.Add(rowidkey, rowIdForOrdinal);
+                        rowIdForOrdinal = i;
+                        _rowIds ??= [];
+                        _rowIds.Add(rowidkey, rowIdForOrdinal);
                         break;
                     }
                 }
@@ -392,13 +390,13 @@ internal class SqliteDataRecord(
             //rowIdForOrdinal != null => matching rowid found, SqliteBlob returned
         }
 
-        if (rowIdForOrdinal == null)
+        if (rowIdForOrdinal == -1)
         {
             return new MemoryStream(GetCachedBlob(ordinal), false);
         }
 
         var blobColumnName = sqlite3_column_origin_name(Handle, ordinal).utf8_to_string();
-        var rowid = GetInt64(rowIdForOrdinal.Ordinal);
+        var rowid = GetInt64(rowIdForOrdinal);
 
         return new SqliteBlob(connection, blobDatabaseName, blobTableName, blobColumnName, rowid, readOnly: true);
     }
